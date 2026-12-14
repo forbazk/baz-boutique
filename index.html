@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>BAZ</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700;800&display=swap">
+<style>
+*{box-sizing:border-box;margin:0}
+html,body,#app{height:100%}
+html{background:transparent}
+body{color:#f3eeec;font-family:Poppins,system-ui,sans-serif;overflow:hidden}
+a{color:inherit;text-decoration:none}
+a:focus-visible,button:focus-visible{outline:2px solid #fff;outline-offset:-2px}
+.row{display:flex;height:100%;overflow-x:auto;scroll-snap-type:x proximity;scrollbar-width:none}
+.row::-webkit-scrollbar{display:none}
+.nav{position:absolute;top:50%;width:44px;height:44px;margin-top:-22px;border:1px solid #3a3434;background:#151515;color:#fff;font:700 20px/1 Poppins,sans-serif;cursor:pointer}
+.nav:hover{border-color:#e0315f}.nav[hidden]{display:none}.prev{left:0}.next{right:0}
+
+/* Aperçu du menu */
+.menu .row{align-items:center;gap:12px;padding:0 12px}
+.menu .card{flex:none;display:flex;align-items:center;gap:14px;max-width:330px;padding-right:18px;border:1px solid #2e2a2a;background:#151515;font-weight:700;font-size:15px;line-height:1.4}
+.menu .card:hover{border-color:#e0315f}
+.menu .img{flex:none;width:128px;height:72px;background:#222}
+.menu .card b{display:block;color:#ff5c85;font-weight:800}
+.menu .name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.menu .sub{flex:none;padding:12px 20px;border:1px solid #3a3434;font-weight:600;font-size:14px}
+.menu .sub:hover{border-color:#e0315f}
+.menu .soon{padding:0 10px;color:#a89f9c;font-weight:500;font-size:15px;white-space:nowrap}
+
+/* Cases produits */
+.cases .row{gap:24px}
+.cases .card{flex:none;width:calc((100% - 48px)/3);scroll-snap-align:start;display:flex;flex-direction:column;align-self:flex-start;background:#1b1b1b;border:1px solid #2e2a2a;transition:border-color .2s}
+.cases .card:hover{border-color:#e0315f}
+.cases .img{width:100%;aspect-ratio:16/9;background:#222}
+.cases .body{padding:18px}
+.cases .line{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin-bottom:16px;font-weight:700;font-size:17px}
+.cases .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cases .line b{color:#ff5c85;font-weight:800;white-space:nowrap}
+.cases .buy{padding:14px;background:#93032e;color:#fff;font-weight:700;font-size:15px;text-align:center;transition:background .2s}
+.cases .card:hover .buy{background:#b3073a}
+.buy i{display:none;margin-left:8px;font-style:normal}.card:active .buy i{display:inline}
+.cases .soon{display:flex;align-items:center;justify-content:center;width:100%;height:100%;max-height:200px;background:#1b1b1b;border:1px dashed #3a3434;color:#a89f9c;font-weight:500;font-size:17px}
+.img{display:block;object-fit:cover}
+@media(max-width:1000px){.cases .card{width:calc((100% - 24px)/2)}}
+@media(max-width:600px){.cases .card{width:100%}}
+
+/* Bandeau promo */
+.bar{display:flex;height:100%;overflow:hidden;background:#93032e;font-weight:600;font-size:15px}
+.promo .view{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center}
+.promo .track{display:flex;width:max-content;animation:run 60s linear infinite}
+.promo:hover .track{animation-play-state:paused}
+.promo .set{display:flex;flex:none}
+.promo .set span{white-space:nowrap}
+.promo .set b{font-weight:800;text-transform:uppercase}
+.promo svg{flex:none;width:18px;height:18px;margin:0 26px;fill:currentColor;opacity:.6;align-self:center}
+.promo .go{flex:none;display:flex;align-items:center;padding:0 26px 0 40px;background:#f3eeec;color:#93032e;font-weight:700;clip-path:polygon(22px 0,100% 0,100% 100%,0 100%,0 22px)}
+.promo .go:hover{background:#fff}
+@keyframes run{to{transform:translateX(-50%)}}
+@media(max-width:600px){.bar{font-size:13px}.promo svg{width:15px;height:15px;margin:0 16px}.promo .go{padding:0 16px 0 28px}}
+@media(prefers-reduced-motion:reduce){.promo .track{animation-duration:120s}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<script>
+// Lit la boutique Tebex en direct : un produit ajouté, modifié, désactivé ou supprimé suit tout seul.
+// ?v=menu&c=armes   aperçu du menu      ?v=cases&c=armes  cases d'une catégorie (sans c : toute la boutique)
+// ?v=promo          bandeau promo
+const JETON = '15ixx-288d00e4008e6eb4f48227f7ba2689dfc7fbb040'; // identifiant public, visible dans le code du site
+const SITE = 'https://baz.tebex.store';
+const PROMO = {
+  fin: '2027-01-13T23:26:00+01:00', // même date de fin que la remise dans Tebex : le bandeau disparaît après
+  textes: ['*-10 % sur toute la boutique', "Jusqu'au 13 janvier", 'Livraison immédiate', 'Paiement sécurisé'],
+};
+
+const q = new URLSearchParams(location.search);
+const vue = q.get('v') || 'cases', slug = q.get('c');
+const app = document.getElementById('app');
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt) e.textContent = txt; return e; };
+const lien = (cls, url, txt) => { const a = el('a', cls, txt); a.href = url; a.target = '_top'; return a; };
+const prix = p => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: p.currency || 'EUR' }).format(p.total_price);
+
+async function categories() {
+  const r = await fetch(`https://headless.tebex.io/api/accounts/${JETON}/categories?includePackages=1`);
+  if (!r.ok) throw new Error(r.status);
+  return (await r.json()).data;
+}
+function image(p) {
+  const url = p.image || (p.media || []).map(m => m.url).find(Boolean);
+  if (!url) return el('div', 'img');
+  const i = el('img', 'img'); i.src = url; i.alt = ''; return i;
+}
+function carte(p) {
+  const a = lien('card', `${SITE}/package/${p.id}`);
+  a.append(image(p));
+  if (vue === 'menu') {
+    const s = el('span'); s.append(el('span', 'name', p.name), el('b', '', prix(p))); a.append(s);
+  } else {
+    const b = el('div', 'body'), l = el('div', 'line'), buy = el('div', 'buy', 'Acheter');
+    buy.append(el('i', '', '→'));
+    l.append(el('span', 'name', p.name), el('b', '', prix(p))); b.append(l, buy); a.append(b);
+  }
+  return a;
+}
+function rangee(items) {
+  const row = el('div', 'row'); row.append(...items); app.replaceChildren(row);
+  const prev = el('button', 'nav prev', '‹'), next = el('button', 'nav next', '›');
+  prev.ariaLabel = 'Produits précédents'; next.ariaLabel = 'Produits suivants';
+  const maj = () => { prev.hidden = row.scrollLeft < 4; next.hidden = row.scrollLeft + row.clientWidth > row.scrollWidth - 4; };
+  prev.onclick = () => row.scrollBy({ left: -row.clientWidth, behavior: 'smooth' });
+  next.onclick = () => row.scrollBy({ left: row.clientWidth, behavior: 'smooth' });
+  row.onscroll = maj; new ResizeObserver(maj).observe(row); app.append(prev, next); maj();
+}
+function produits(cats, filtre) {
+  const vus = new Map();
+  cats.filter(filtre).forEach(c => c.packages.forEach(p => vus.set(p.id, p)));
+  return [...vus.values()];
+}
+const dans = c => !slug || c.slug === slug || (c.parent && c.parent.slug === slug);
+
+function promo(cats) {
+  if (Date.now() > Date.parse(PROMO.fin)) return;
+  const bar = el('div', 'bar'), view = el('div', 'view'), track = el('div', 'track');
+  const logo = '<svg viewBox="0 0 200 200" aria-hidden="true"><path fill-rule="evenodd" d="M16 20H104A80 80 0 0 1 184 100V168L144 128H112L16 32ZM96 64H144L120 88Z"/><path d="M16 50 104 138V180L16 92Z"/></svg>';
+  for (let n = 0; n < 6; n++) {
+    const set = el('div', 'set'); if (n) set.ariaHidden = 'true';
+    PROMO.textes.forEach(t => {
+      const s = el('span'); s.append(t[0] === '*' ? el('b', '', t.slice(1)) : t);
+      set.append(s); set.insertAdjacentHTML('beforeend', logo);
+    });
+    track.append(set);
+  }
+  view.append(track); bar.append(view);
+  const c = cats.find(c => c.packages.length);
+  if (c) bar.append(lien('go', `${SITE}/category/${c.slug}`, 'En profiter'));
+  app.replaceChildren(bar);
+}
+
+(async () => {
+  app.className = vue;
+  let cats = [], ok = true;
+  if (vue === 'promo') { promo([]); }
+  try { cats = await categories(); } catch { ok = false; }
+  if (vue === 'promo') return ok && promo(cats);
+  const liste = produits(cats, dans);
+  const items = liste.map(carte);
+  if (vue === 'menu') items.unshift(...cats.filter(c => c.parent && c.parent.slug === slug).map(c => lien('sub', `${SITE}/category/${c.slug}`, c.name)));
+  if (!liste.length) items.push(el('div', 'soon', ok ? 'Bientôt disponible.' : 'Produits momentanément indisponibles.'));
+  rangee(items);
+})();
+</script>
+</body>
+</html>
